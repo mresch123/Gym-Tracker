@@ -1,0 +1,127 @@
+name: Gym Push Reminders
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 14 * * *"
+      timezone: "Europe/Vienna"
+    - cron: "15 10 * * *"
+      timezone: "Europe/Vienna"
+    - cron: "15 18 * * *"
+      timezone: "Europe/Vienna"
+
+permissions:
+  contents: read
+
+jobs:
+  send-reminder:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send OneSignal reminder
+        env:
+          ONESIGNAL_API_KEY: ${{ secrets.ONESIGNAL_API_KEY }}
+          ONESIGNAL_APP_ID: "27e3d356-24f5-48c7-bb0e-211585d3a179"
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          python - <<'PY'
+          import json, os, sys, urllib.request, urllib.error
+          from datetime import datetime, timedelta
+          from zoneinfo import ZoneInfo
+
+          APP_ID=os.environ["ONESIGNAL_APP_ID"]
+          API_KEY=os.environ["ONESIGNAL_API_KEY"]
+          EVENT=os.environ.get("EVENT_NAME","")
+          SCHEDULE=os.environ.get("EVENT_SCHEDULE","")
+          now=datetime.now(ZoneInfo("Europe/Vienna"))
+
+          def js_weekday(dt):
+              return (dt.weekday()+1)%7  # JS: So=0 ... Sa=6
+
+          def send(name, heading, content, filters):
+              payload={
+                  "app_id":APP_ID,
+                  "target_channel":"push",
+                  "name":name,
+                  "headings":{"de":heading,"en":heading},
+                  "contents":{"de":content,"en":content},
+                  "url":"https://mresch123.github.io/Gym-Tracker/",
+                  "filters":filters
+              }
+              req=urllib.request.Request(
+                  "https://api.onesignal.com/notifications",
+                  data=json.dumps(payload).encode("utf-8"),
+                  headers={"Authorization":f"Key {API_KEY}","Content-Type":"application/json; charset=utf-8"},
+                  method="POST"
+              )
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as r:
+                      print(name, r.read().decode("utf-8"))
+              except urllib.error.HTTPError as e:
+                  print("HTTP",e.code,e.read().decode("utf-8",errors="replace"));sys.exit(1)
+
+          def incomplete_filter(day_tag, day_value, completed_tag, completed_value):
+              # enabled AND day matches AND (completed != current OR completed missing)
+              return [
+                  {"field":"tag","key":"gym_reminders_enabled","relation":"=","value":"1"},
+                  {"operator":"AND"},
+                  {"field":"tag","key":day_tag,"relation":"=","value":str(day_value)},
+                  {"operator":"AND"},
+                  {"field":"tag","key":completed_tag,"relation":"!=","value":completed_value},
+                  {"operator":"OR"},
+                  {"field":"tag","key":"gym_reminders_enabled","relation":"=","value":"1"},
+                  {"operator":"AND"},
+                  {"field":"tag","key":day_tag,"relation":"=","value":str(day_value)},
+                  {"operator":"AND"},
+                  {"field":"tag","key":completed_tag,"relation":"not_exists"}
+              ]
+
+          if EVENT=="workflow_dispatch":
+              send(
+                  "Gym reminder manual test",
+                  "🏋️ NO PAIN NO GAIN",
+                  "Test erfolgreich: Deine Gym-Push-Benachrichtigungen funktionieren.",
+                  [{"field":"tag","key":"gym_reminders_enabled","relation":"=","value":"1"}]
+              )
+              sys.exit(0)
+
+          # Regular main-day reminder + optional extra-day reminder at 14:30.
+          if SCHEDULE=="30 14 * * *":
+              target=now.date()
+              wd=js_weekday(now)
+              iso=target.isoformat()
+              main_filters=incomplete_filter("main_weekday",wd,"last_completed_slot",iso)
+              send(f"Main gym reminder {iso}","🔥 Heute ist Trainingstag","NO PAIN NO GAIN – Zeit für dein Haupttraining. Halte deine Serie am Laufen.",main_filters)
+
+              extra_tag=f"extra_reminder_d{wd}"
+              extra_completed=f"extra_completed_d{wd}"
+              extra_filters=[
+                  {"field":"tag","key":extra_tag,"relation":"=","value":"1"},
+                  {"operator":"AND"},
+                  {"field":"tag","key":extra_completed,"relation":"!=","value":iso},
+                  {"operator":"OR"},
+                  {"field":"tag","key":extra_tag,"relation":"=","value":"1"},
+                  {"operator":"AND"},
+                  {"field":"tag","key":extra_completed,"relation":"not_exists"}
+              ]
+              send(f"Extra gym reminder {iso}","💪 Zusätzliches Training","Dein optionaler Trainingstag ist heute geplant.",extra_filters)
+              sys.exit(0)
+
+          # Day +1 catch-up reminder for the main training day.
+          if SCHEDULE=="15 10 * * *":
+              target_dt=now-timedelta(days=1)
+              iso=target_dt.date().isoformat(); wd=js_weekday(target_dt)
+              filters=incomplete_filter("main_weekday",wd,"last_completed_slot",iso)
+              send(f"Main catch-up +1 {iso}","⏳ Nachholfenster aktiv","Haupttraining verpasst? Du kannst noch bis morgen nachholen und deine Serie erhalten.",filters)
+              sys.exit(0)
+
+          # Day +2 final catch-up reminder for the main training day.
+          if SCHEDULE=="15 18 * * *":
+              target_dt=now-timedelta(days=2)
+              iso=target_dt.date().isoformat(); wd=js_weekday(target_dt)
+              filters=incomplete_filter("main_weekday",wd,"last_completed_slot",iso)
+              send(f"Main catch-up +2 {iso}","⚠️ Serie retten","Heute ist die letzte Chance: Haupttraining nachholen und die Serie sichern.",filters)
+              sys.exit(0)
+
+          print("Unknown schedule",SCHEDULE)
+          PY
