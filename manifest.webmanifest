@@ -1,7 +1,7 @@
 {
   "name": "NO PAIN NO GAIN",
   "short_name": "Freitag Gym",
-  "description": "Persönlicher Gym-Tracker mit Progression, Verlauf, Streaks und Trainingshinweisen.",
+  "description": "Gym-Tracker mit flexiblem Haupttrainingstag, Übungspool, Progression, Verlauf und Push-Erinnerungen.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
