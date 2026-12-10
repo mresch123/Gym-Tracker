@@ -38,3 +38,18 @@ Die neue `gym-reminders.yml` ist für einen variablen Haupttrainingstag ausgeleg
 - Änderungen am Standardschema gelten für neue Trainingseinheiten; bereits geöffnete Sessions werden nicht überschrieben.
 - Im Training gibt es getrennte Buttons „+ Aufwärmsatz“ und „+ Arbeitssatz“. Beide gelten nur für die aktuelle Einheit und verändern das dauerhafte Satzschema nicht.
 - Zusätzliche Aufwärmsätze werden vor den Arbeitssätzen eingefügt; zusätzliche Arbeitssätze am Ende ergänzt.
+
+
+## Version 3.2 – Profil & Einstellungen
+- eigener Profil-/Einstellungsbutton oben rechts
+- Profilname wird dort geändert
+- „Trainingstage verwalten“ dient nur noch der Verwaltung von Haupt- und Zusatztrainingstagen
+- Trainingsdaten, Verlauf, Progression und Push-Logik bleiben unverändert
+
+
+## Version 3.3 – Design Update (09.12.2026 22:46)
+- Header optisch aufgewertet und technische Beschriftungen reduziert
+- Versionshinweise nicht mehr prominent im sichtbaren Bereich
+- Trainingstags-Karten responsiv: bei 1–2 Tagen breiter, bei mehreren Tagen kompakter
+- „Trainingstage verwalten“ direkt unter den Trainingstagen platziert
+- moderneres Karten- und Oberflächendesign

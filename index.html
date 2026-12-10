@@ -4,25 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7f5">
-<link rel="manifest" href="manifest.webmanifest?v=310">
+<link rel="manifest" href="manifest.webmanifest?v=330">
 <link rel="apple-touch-icon" href="icons/npng-icon-180-v2131.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="NO PAIN NO GAIN">
 <script>window.OneSignalDeferred = window.OneSignalDeferred || [];</script>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<link rel="stylesheet" href="styles.css?v=310">
+<link rel="stylesheet" href="styles.css?v=330">
 <title>NO PAIN NO GAIN</title>
-<meta name="app-build" content="NO-PAIN-v3.1-TRAINING-SYSTEM">
+<meta name="app-build" content="NO-PAIN-v3.3-DESIGN · 09.12.2026 22:46">
 </head>
 <body>
 <div class="app">
   <header class="top">
     <div>
-      <div class="eyebrow" id="headerEyebrow">Haupttraining · v3.1</div>
-      <h1>NO PAIN<br>NO GAIN</h1>
+      <div class="eyebrow" id="headerEyebrow">Gym Tracker</div>
+      <h1>NO PAIN<br>NO GAIN</h1><div class="hero-subtitle">Dein persönlicher Gym-Tracker</div>
     </div>
-    <div class="datebox">Nächster Haupttermin<strong id="nextMainDate">–</strong><button class="install-btn" id="installBtn" type="button">App installieren</button></div>
+    <div class="datebox">Nächster Termin<strong id="nextMainDate">–</strong><button class="install-btn" id="installBtn" type="button">App installieren</button></div>
   </header>
 
   <nav class="tabs" aria-label="Bereiche">
@@ -31,13 +31,17 @@
     <button class="tab" id="tabExercises" type="button">Übungen</button>
   </nav>
 
-  <main>
+  
+<button id="profileSettingsBtn" class="profile-settings-btn" type="button" aria-label="Profil und Einstellungen öffnen" title="Profil & Einstellungen">
+  <span class="profile-settings-icon">⚙</span>
+</button>
+<main>
     <section id="trainingView">
       <div id="daySelector" class="day-selector"></div>
-      <div id="rewardCard"></div>
-      <div class="section-actions">
+      <div class="section-actions section-actions-under-days">
         <button class="small-btn" id="trainingSettingsBtn" type="button">Trainingstage verwalten</button>
       </div>
+      <div id="rewardCard"></div>
       <div id="trainingCards"></div>
       <button class="wide-btn" id="addExerciseBtn" type="button">+ Übung hinzufügen</button>
     </section>

@@ -2,7 +2,7 @@
 "use strict";
 const STORE="friday_gym_app_v4";
 const LEGACY_STORES=["friday_gym_app_v3","friday_gym_app_v2"];
-const APP_VERSION=310;
+const APP_VERSION=330;
 const CATEGORIES=["Beine","Brust","Rücken","Schulter","Bizeps","Trizeps","Core"];
 const WEEKDAYS=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const WEEKDAY_PLURALS=["Sonntage","Montage","Dienstage","Mittwoche","Donnerstage","Freitage","Samstage"];
@@ -123,8 +123,26 @@ function showDialog(id){el(id).classList.remove("hidden")}
 function hideDialog(id){el(id).classList.add("hidden")}
 function populateWeekdaySelect(select,value){select.innerHTML="";WEEKDAYS.forEach((n,i)=>{const o=document.createElement("option");o.value=i;o.textContent=n;if(i===Number(value))o.selected=true;select.appendChild(o)})}
 
-function renderHeader(){const main=mainDay();el("headerEyebrow").textContent=`${WEEKDAYS[main.weekday]} · Haupttraining · v3.1`;el("nextMainDate").textContent=formatDate(resolvedNextMainDate())}
-function renderDaySelector(){const box=el("daySelector");box.innerHTML="";state.days.forEach(day=>{const b=document.createElement("button");b.className="day-chip"+(day.id===state.selectedDayId?" active":"");b.innerHTML=`${day.isMain?"★ ":""}${day.name}<small>${WEEKDAYS[day.weekday]}</small>`;b.onclick=()=>{state.selectedDayId=day.id;saveState();renderTraining()};box.appendChild(b)})}
+function renderHeader(){
+  const main=mainDay();
+  const profile=(state.profile && state.profile.name) || state.profileName || state.name || "";
+  el("headerEyebrow").textContent=profile ? `Willkommen, ${profile}` : "Gym Tracker";
+  el("nextMainDate").textContent=formatDate(resolvedNextMainDate());
+}
+function renderDaySelector(){
+  const box=el("daySelector");
+  box.innerHTML="";
+  const count=state.days.length;
+  box.dataset.count=String(count);
+  box.classList.toggle("many-days",count>3);
+  state.days.forEach(day=>{
+    const b=document.createElement("button");
+    b.className="day-chip"+(day.id===state.selectedDayId?" active":"")+(day.isMain?" main-day":"");
+    b.innerHTML=`<span class="day-chip-top">${day.isMain?"Haupttraining":"Zusatztraining"}</span><span class="day-chip-name">${day.name}</span><small>${WEEKDAYS[day.weekday]}</small>`;
+    b.onclick=()=>{state.selectedDayId=day.id;saveState();renderTraining()};
+    box.appendChild(b);
+  });
+}
 function renderReward(){const box=el("rewardCard"),day=selectedDay();if(!day.isMain){box.innerHTML=`<div class="card compact"><strong>${day.name}</strong><div class="muted">Zusätzlicher Trainingstag · beeinflusst die Hauptserie nicht.</div></div>`;return}const r=rewardStats(),cons=Math.round(r.done12/12*100),left=Math.max(0,r.milestone-r.streak),rel=relativeToMainToday(day.weekday);let status="";if(r.done)status="✅ Wochenziel erledigt – Serie gesichert.";else if(rel===-1)status=`💪 Vorziehen möglich: Heute zählt bereits für ${WEEKDAYS[day.weekday]}.`;else if(rel===0)status="🔥 Heute ist dein regulärer Trainingstag.";else if(rel===1)status="⏳ Nachholen möglich – die Serie ist noch rettbar.";else if(rel===2)status="⚠️ Letzte Chance: Heute Serie retten.";else status=`Nächstes Trainingsfenster: ${WEEKDAYS[(day.weekday+6)%7]} bis ${WEEKDAYS[(day.weekday+2)%7]}.`;const name=state.profileName?.trim()||"Dein Profil";box.innerHTML=`<div class="reward-card"><div class="reward-top"><div><div class="reward-name">${name}</div><div class="reward-streak">🔥 ${r.streak} ${WEEKDAY_PLURALS[day.weekday]} in Folge</div></div><div class="reward-badge">${r.badge}</div></div><div class="reward-grid"><div class="reward-metric"><span>Dieser Monat</span><strong>${r.monthDone}/${r.monthTotal} Trainings</strong></div><div class="reward-metric"><span>12-Wochen-Konstanz</span><strong>${r.done12}/12 · ${cons}%</strong></div></div><div class="reward-progress"><div style="width:${Math.min(100,r.streak/r.milestone*100)}%"></div></div><div class="reward-next"><strong>${status}</strong></div><div class="reward-next">${left?`Noch ${left} Woche${left===1?"":"n"} bis zum nächsten ${r.milestone}er-Meilenstein.`:"Meilenstein erreicht."}</div></div>`}
 
 function unitLabel(exId,mode){const d=EXERCISES[exId];if(d.kind==="dips"){if(mode==="support")return "kg Unterstütz.";if(mode==="added")return "kg Zusatz";return "BW"}return d.unit}
@@ -234,3 +252,86 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredIns
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(console.error);
 renderAll();
 })();
+
+
+// ===== Profil & Einstellungen (v3.2) =====
+function ensureProfileSettingsModal(){
+  if(document.getElementById("profileSettingsModal")) return;
+  const modal=document.createElement("div");
+  modal.id="profileSettingsModal";
+  modal.className="modal-backdrop hidden";
+  modal.innerHTML=`
+    <div class="modal-card settings-card" role="dialog" aria-modal="true" aria-labelledby="profileSettingsTitle">
+      <div class="modal-head">
+        <div>
+          <div class="eyebrow">Einstellungen</div>
+          <h2 id="profileSettingsTitle">Profil</h2>
+        </div>
+        <button class="icon-btn" id="closeProfileSettings" type="button" aria-label="Schließen">×</button>
+      </div>
+      <label class="field-label" for="profileNameInput">Name</label>
+      <input id="profileNameInput" class="text-input" type="text" autocomplete="name" maxlength="40" />
+      <div class="settings-note">Hier änderst du deinen Profilnamen. Trainingsplanung und Trainingstage werden separat verwaltet.</div>
+      <div class="modal-actions">
+        <button class="btn secondary" id="cancelProfileSettings" type="button">Abbrechen</button>
+        <button class="btn primary" id="saveProfileSettings" type="button">Speichern</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+
+  const close=()=>modal.classList.add("hidden");
+  document.getElementById("closeProfileSettings").addEventListener("click",close);
+  document.getElementById("cancelProfileSettings").addEventListener("click",close);
+  modal.addEventListener("click",(e)=>{ if(e.target===modal) close(); });
+
+  document.getElementById("saveProfileSettings").addEventListener("click",()=>{
+    const input=document.getElementById("profileNameInput");
+    const value=(input.value||"").trim();
+    if(value){
+      state.profile = state.profile || {};
+      state.profile.name=value;
+      if("name" in state) state.name=value;
+      saveState();
+      render();
+    }
+    close();
+  });
+}
+
+function openProfileSettings(){
+  ensureProfileSettingsModal();
+  const modal=document.getElementById("profileSettingsModal");
+  const input=document.getElementById("profileNameInput");
+  const current=(state.profile && state.profile.name) || state.name || "Michael";
+  input.value=current;
+  modal.classList.remove("hidden");
+  setTimeout(()=>input.focus(),30);
+}
+
+document.addEventListener("DOMContentLoaded",()=>{
+  ensureProfileSettingsModal();
+  const btn=document.getElementById("profileSettingsBtn");
+  if(btn) btn.addEventListener("click",openProfileSettings);
+});
+
+
+function hideLegacyProfileNameInTrainingDays(){
+  document.querySelectorAll(".modal-card, .sheet, .dialog, .settings-panel").forEach(panel=>{
+    const text=(panel.textContent||"").toLowerCase();
+    if(text.includes("trainingstag") || text.includes("haupttraining")){
+      panel.querySelectorAll("label, .field, .form-row, .setting-row").forEach(el=>{
+        if((el.textContent||"").toLowerCase().includes("profilname")){
+          const row=el.closest(".field, .form-row, .setting-row") || el;
+          row.style.display="none";
+        }
+      });
+      panel.querySelectorAll('input[id*="profile" i], input[name*="profile" i]').forEach(inp=>{
+        const row=inp.closest(".field, .form-row, .setting-row") || inp;
+        row.style.display="none";
+      });
+    }
+  });
+}
+const _profileUiObserver=new MutationObserver(hideLegacyProfileNameInTrainingDays);
+_profileUiObserver.observe(document.documentElement,{childList:true,subtree:true});
+document.addEventListener("DOMContentLoaded",hideLegacyProfileNameInTrainingDays);
