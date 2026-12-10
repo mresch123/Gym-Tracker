@@ -4,25 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f7f7f5">
-<link rel="manifest" href="manifest.webmanifest?v=330">
+<link rel="manifest" href="manifest.webmanifest?v=340">
 <link rel="apple-touch-icon" href="icons/npng-icon-180-v2131.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="NO PAIN NO GAIN">
 <script>window.OneSignalDeferred = window.OneSignalDeferred || [];</script>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<link rel="stylesheet" href="styles.css?v=330">
+<link rel="stylesheet" href="styles.css?v=340">
 <title>NO PAIN NO GAIN</title>
-<meta name="app-build" content="NO-PAIN-v3.3-DESIGN · 09.12.2026 22:46">
+<meta name="app-build" content="NO-PAIN-v3.4-VISUAL-PROFILEFIX · 10.12.2026 08:18">
 </head>
 <body>
 <div class="app">
   <header class="top">
-    <div>
-      <div class="eyebrow" id="headerEyebrow">Gym Tracker</div>
-      <h1>NO PAIN<br>NO GAIN</h1><div class="hero-subtitle">Dein persönlicher Gym-Tracker</div>
+    <div class="hero-brand">
+      <img class="hero-logo" src="icons/npng-icon-180-v2131.png" alt="">
+      <div class="hero-copy">
+        <div class="eyebrow" id="headerEyebrow">Willkommen</div>
+        <h1><span>NO PAIN</span><br><span class="gain">NO GAIN</span></h1>
+      </div>
     </div>
-    <div class="datebox">Nächster Termin<strong id="nextMainDate">–</strong><button class="install-btn" id="installBtn" type="button">App installieren</button></div>
+    <div class="datebox">Nächstes Training<strong id="nextMainDate">–</strong><button class="install-btn" id="installBtn" type="button">App installieren</button></div>
   </header>
 
   <nav class="tabs" aria-label="Bereiche">
@@ -106,8 +109,6 @@
 <div class="dialog hidden" id="settingsDialog" role="dialog" aria-modal="true">
   <div class="sheet large-sheet">
     <h2>Trainingstage</h2>
-    <label class="field-label">Profilname</label>
-    <input id="settingsProfile" class="text-input" maxlength="40" placeholder="z. B. Michael">
     <label class="field-label">Fixer Haupttrainingstag</label>
     <select id="mainWeekdaySelect" class="text-input"></select>
     <p class="mini">Hauptserie und „Serie retten“ verschieben sich automatisch mit: 1 Tag vorher bis 2 Tage danach.</p>
@@ -156,5 +157,25 @@
 
 <div class="toast" id="toast" aria-live="polite"></div>
 <script src="app.js?v=310" defer></script>
+
+<div class="dialog hidden" id="profileDialog" role="dialog" aria-modal="true">
+  <div class="sheet profile-sheet">
+    <div class="profile-sheet-head">
+      <div>
+        <div class="dialog-kicker">Einstellungen</div>
+        <h2>Profil</h2>
+      </div>
+      <button class="icon-btn" id="profileClose" type="button" aria-label="Schließen">×</button>
+    </div>
+    <label class="field-label" for="profileNameInput">Name</label>
+    <input id="profileNameInput" class="text-input" maxlength="40" placeholder="z. B. Michael">
+    <p class="mini">Hier änderst du deinen Profilnamen. Trainingstage werden separat verwaltet.</p>
+    <div class="sheet-actions">
+      <button class="btn secondary" id="profileCancel" type="button">Abbrechen</button>
+      <button class="btn primary" id="profileSave" type="button">Speichern</button>
+    </div>
+  </div>
+</div>
+
 </body>
 </html>

@@ -2,7 +2,7 @@
 "use strict";
 const STORE="friday_gym_app_v4";
 const LEGACY_STORES=["friday_gym_app_v3","friday_gym_app_v2"];
-const APP_VERSION=330;
+const APP_VERSION=340;
 const CATEGORIES=["Beine","Brust","Rücken","Schulter","Bizeps","Trizeps","Core"];
 const WEEKDAYS=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const WEEKDAY_PLURALS=["Sonntage","Montage","Dienstage","Mittwoche","Donnerstage","Freitage","Samstage"];
@@ -124,9 +124,8 @@ function hideDialog(id){el(id).classList.add("hidden")}
 function populateWeekdaySelect(select,value){select.innerHTML="";WEEKDAYS.forEach((n,i)=>{const o=document.createElement("option");o.value=i;o.textContent=n;if(i===Number(value))o.selected=true;select.appendChild(o)})}
 
 function renderHeader(){
-  const main=mainDay();
-  const profile=(state.profile && state.profile.name) || state.profileName || state.name || "";
-  el("headerEyebrow").textContent=profile ? `Willkommen, ${profile}` : "Gym Tracker";
+  const profile=state.profileName?.trim()||"";
+  el("headerEyebrow").textContent=profile ? `Willkommen, ${profile}` : "Willkommen";
   el("nextMainDate").textContent=formatDate(resolvedNextMainDate());
 }
 function renderDaySelector(){
@@ -168,10 +167,10 @@ function openAddExercise(){const cat=el("addCategory");cat.innerHTML='<option va
 function updateAddExerciseSelect(){const day=selectedDay(),cat=el("addCategory").value,sel=el("addExerciseSelect");sel.innerHTML="";Object.values(EXERCISES).filter(x=>(cat==="Alle"||x.category===cat)&&!day.exerciseIds.includes(x.id)).sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=`${x.category} · ${x.name}`;sel.appendChild(o)})}
 function confirmAddExercise(){const id=el("addExerciseSelect").value;if(!id)return toast("Keine weitere Übung in dieser Auswahl verfügbar");const day=selectedDay();day.exerciseIds.push(id);const s=sessionFor(day);if(!s.temporary)s.exerciseIds=clone(day.exerciseIds);saveState();hideDialog("addExerciseDialog");renderTraining()}
 
-function openSettings(){settingsDraft=clone({profileName:state.profileName,days:state.days});el("settingsProfile").value=settingsDraft.profileName||"";populateWeekdaySelect(el("mainWeekdaySelect"),(settingsDraft.days.find(d=>d.isMain)||settingsDraft.days[0]).weekday);renderExtraEditor();showDialog("settingsDialog")}
+function openSettings(){settingsDraft=clone({days:state.days});populateWeekdaySelect(el("mainWeekdaySelect"),(settingsDraft.days.find(d=>d.isMain)||settingsDraft.days[0]).weekday);renderExtraEditor();showDialog("settingsDialog")}
 function renderExtraEditor(){const box=el("extraDaysEditor");box.innerHTML="";settingsDraft.days.filter(d=>!d.isMain).forEach(day=>{const row=document.createElement("div");row.className="extra-day-row";row.innerHTML=`<div class="extra-day-grid"><input class="text-input day-name" value="${day.name}"><select class="text-input day-week"></select></div><label class="check-row"><input type="checkbox" class="day-reminder" ${day.reminderEnabled?"checked":""}> Push-Erinnerung für diesen Zusatztag</label><button class="action-btn danger day-delete" type="button">Tag löschen</button>`;populateWeekdaySelect(row.querySelector(".day-week"),day.weekday);row.querySelector(".day-name").oninput=e=>day.name=e.target.value;row.querySelector(".day-week").onchange=e=>day.weekday=Number(e.target.value);row.querySelector(".day-reminder").onchange=e=>day.reminderEnabled=e.target.checked;row.querySelector(".day-delete").onclick=()=>{settingsDraft.days=settingsDraft.days.filter(d=>d.id!==day.id);renderExtraEditor()};box.appendChild(row)})}
 function addExtraDayDraft(){const used=new Set(settingsDraft.days.map(d=>d.weekday));let weekday=1;while(used.has(weekday)&&weekday<7)weekday++;if(weekday>6)weekday=0;settingsDraft.days.push({id:`extra_${Date.now()}`,name:"Zusatztraining",weekday,isMain:false,reminderEnabled:false,exerciseIds:[]});renderExtraEditor()}
-function saveSettings(){const main=settingsDraft.days.find(d=>d.isMain);main.weekday=Number(el("mainWeekdaySelect").value);const weekdays=settingsDraft.days.map(d=>d.weekday);if(new Set(weekdays).size!==weekdays.length)return toast("Jeder Trainingstag braucht einen eigenen Wochentag.");const oldIds=new Set(state.days.map(d=>d.id));state.profileName=el("settingsProfile").value.trim();state.days=settingsDraft.days.map(d=>({...d,name:(d.name||"Training").trim()||"Training"}));for(const key of Object.keys(state.activeSessions)){const dayId=key.split(":")[0];if(!state.days.some(d=>d.id===dayId))delete state.activeSessions[key]}if(!state.days.some(d=>d.id===state.selectedDayId))state.selectedDayId=main.id;saveState();hideDialog("settingsDialog");syncOneSignalTags();renderAll();toast("Trainingstage gespeichert")}
+function saveSettings(){const main=settingsDraft.days.find(d=>d.isMain);main.weekday=Number(el("mainWeekdaySelect").value);const weekdays=settingsDraft.days.map(d=>d.weekday);if(new Set(weekdays).size!==weekdays.length)return toast("Jeder Trainingstag braucht einen eigenen Wochentag.");const oldIds=new Set(state.days.map(d=>d.id));state.days=settingsDraft.days.map(d=>({...d,name:(d.name||"Training").trim()||"Training"}));for(const key of Object.keys(state.activeSessions)){const dayId=key.split(":")[0];if(!state.days.some(d=>d.id===dayId))delete state.activeSessions[key]}if(!state.days.some(d=>d.id===state.selectedDayId))state.selectedDayId=main.id;saveState();hideDialog("settingsDialog");syncOneSignalTags();renderAll();toast("Trainingstage gespeichert")}
 
 function renderSchemaEditor(exId){
   const def=EXERCISES[exId],p=state.exerciseProgress[exId],box=el("schemaEditor");
@@ -247,91 +246,24 @@ window.OneSignalDeferred=window.OneSignalDeferred||[];OneSignalDeferred.push(asy
 function switchTab(name){const map={training:trainingView,history:historyView,exercises:exercisesView};Object.entries(map).forEach(([k,v])=>v.classList.toggle("hidden",k!==name));["Training","History","Exercises"].forEach(x=>el(`tab${x}`).classList.toggle("active",x.toLowerCase()===name));footerbar.classList.toggle("hidden",name!=="training");if(name==="history")renderHistory();if(name==="exercises"){renderCategoryFilters();renderExercises()}}
 function renderAll(){renderHeader();renderTraining();renderHistory();renderCategoryFilters();renderExercises()}
 
-el("tabTraining").onclick=()=>switchTab("training");el("tabHistory").onclick=()=>switchTab("history");el("tabExercises").onclick=()=>switchTab("exercises");el("trainingSettingsBtn").onclick=openSettings;el("addExerciseBtn").onclick=openAddExercise;el("addCategory").onchange=updateAddExerciseSelect;el("addExerciseCancel").onclick=()=>hideDialog("addExerciseDialog");el("addExerciseConfirm").onclick=confirmAddExercise;el("swapCancel").onclick=()=>hideDialog("swapDialog");el("swapToday").onclick=()=>applySwap(false);el("swapPermanent").onclick=()=>applySwap(true);el("settingsCancel").onclick=()=>hideDialog("settingsDialog");el("settingsSave").onclick=saveSettings;el("addExtraDayBtn").onclick=addExtraDayDraft;el("progressCancel").onclick=()=>hideDialog("progressDialog");el("progressSave").onclick=saveProgress;el("finishBtn").onclick=finishOpen;el("finishCancel").onclick=()=>hideDialog("finishDialog");el("finishConfirm").onclick=finishWorkout;el("chatExportBtn").onclick=()=>{el("exportText").value=buildChatExport();showDialog("exportDialog")};el("exportClose").onclick=()=>hideDialog("exportDialog");el("exportCopy").onclick=async()=>{try{await navigator.clipboard.writeText(el("exportText").value);toast("In Zwischenablage kopiert")}catch(e){el("exportText").select();document.execCommand("copy")}};el("backupExportBtn").onclick=exportBackup;el("backupImportBtn").onclick=()=>el("backupFile").click();el("backupFile").onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0]);e.target.value=""};el("pushBtn").onclick=requestPush;el("exerciseSearch").oninput=renderExercises;
+
+function openProfileSettings(){
+  el("profileNameInput").value=state.profileName?.trim()||"";
+  showDialog("profileDialog");
+}
+function saveProfileSettings(){
+  const value=el("profileNameInput").value.trim();
+  if(!value)return toast("Bitte einen Namen eingeben.");
+  state.profileName=value;
+  saveState();
+  hideDialog("profileDialog");
+  renderHeader();
+  renderReward();
+  toast("Profil gespeichert");
+}
+
+el("profileSettingsBtn").onclick=openProfileSettings;el("profileClose").onclick=()=>hideDialog("profileDialog");el("profileCancel").onclick=()=>hideDialog("profileDialog");el("profileSave").onclick=saveProfileSettings;el("tabTraining").onclick=()=>switchTab("training");el("tabHistory").onclick=()=>switchTab("history");el("tabExercises").onclick=()=>switchTab("exercises");el("trainingSettingsBtn").onclick=openSettings;el("addExerciseBtn").onclick=openAddExercise;el("addCategory").onchange=updateAddExerciseSelect;el("addExerciseCancel").onclick=()=>hideDialog("addExerciseDialog");el("addExerciseConfirm").onclick=confirmAddExercise;el("swapCancel").onclick=()=>hideDialog("swapDialog");el("swapToday").onclick=()=>applySwap(false);el("swapPermanent").onclick=()=>applySwap(true);el("settingsCancel").onclick=()=>hideDialog("settingsDialog");el("settingsSave").onclick=saveSettings;el("addExtraDayBtn").onclick=addExtraDayDraft;el("progressCancel").onclick=()=>hideDialog("progressDialog");el("progressSave").onclick=saveProgress;el("finishBtn").onclick=finishOpen;el("finishCancel").onclick=()=>hideDialog("finishDialog");el("finishConfirm").onclick=finishWorkout;el("chatExportBtn").onclick=()=>{el("exportText").value=buildChatExport();showDialog("exportDialog")};el("exportClose").onclick=()=>hideDialog("exportDialog");el("exportCopy").onclick=async()=>{try{await navigator.clipboard.writeText(el("exportText").value);toast("In Zwischenablage kopiert")}catch(e){el("exportText").select();document.execCommand("copy")}};el("backupExportBtn").onclick=exportBackup;el("backupImportBtn").onclick=()=>el("backupFile").click();el("backupFile").onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0]);e.target.value=""};el("pushBtn").onclick=requestPush;el("exerciseSearch").oninput=renderExercises;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;el("installBtn").classList.add("show")});el("installBtn").onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;el("installBtn").classList.remove("show")};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(console.error);
 renderAll();
 })();
-
-
-// ===== Profil & Einstellungen (v3.2) =====
-function ensureProfileSettingsModal(){
-  if(document.getElementById("profileSettingsModal")) return;
-  const modal=document.createElement("div");
-  modal.id="profileSettingsModal";
-  modal.className="modal-backdrop hidden";
-  modal.innerHTML=`
-    <div class="modal-card settings-card" role="dialog" aria-modal="true" aria-labelledby="profileSettingsTitle">
-      <div class="modal-head">
-        <div>
-          <div class="eyebrow">Einstellungen</div>
-          <h2 id="profileSettingsTitle">Profil</h2>
-        </div>
-        <button class="icon-btn" id="closeProfileSettings" type="button" aria-label="Schließen">×</button>
-      </div>
-      <label class="field-label" for="profileNameInput">Name</label>
-      <input id="profileNameInput" class="text-input" type="text" autocomplete="name" maxlength="40" />
-      <div class="settings-note">Hier änderst du deinen Profilnamen. Trainingsplanung und Trainingstage werden separat verwaltet.</div>
-      <div class="modal-actions">
-        <button class="btn secondary" id="cancelProfileSettings" type="button">Abbrechen</button>
-        <button class="btn primary" id="saveProfileSettings" type="button">Speichern</button>
-      </div>
-    </div>`;
-  document.body.appendChild(modal);
-
-  const close=()=>modal.classList.add("hidden");
-  document.getElementById("closeProfileSettings").addEventListener("click",close);
-  document.getElementById("cancelProfileSettings").addEventListener("click",close);
-  modal.addEventListener("click",(e)=>{ if(e.target===modal) close(); });
-
-  document.getElementById("saveProfileSettings").addEventListener("click",()=>{
-    const input=document.getElementById("profileNameInput");
-    const value=(input.value||"").trim();
-    if(value){
-      state.profile = state.profile || {};
-      state.profile.name=value;
-      if("name" in state) state.name=value;
-      saveState();
-      render();
-    }
-    close();
-  });
-}
-
-function openProfileSettings(){
-  ensureProfileSettingsModal();
-  const modal=document.getElementById("profileSettingsModal");
-  const input=document.getElementById("profileNameInput");
-  const current=(state.profile && state.profile.name) || state.name || "Michael";
-  input.value=current;
-  modal.classList.remove("hidden");
-  setTimeout(()=>input.focus(),30);
-}
-
-document.addEventListener("DOMContentLoaded",()=>{
-  ensureProfileSettingsModal();
-  const btn=document.getElementById("profileSettingsBtn");
-  if(btn) btn.addEventListener("click",openProfileSettings);
-});
-
-
-function hideLegacyProfileNameInTrainingDays(){
-  document.querySelectorAll(".modal-card, .sheet, .dialog, .settings-panel").forEach(panel=>{
-    const text=(panel.textContent||"").toLowerCase();
-    if(text.includes("trainingstag") || text.includes("haupttraining")){
-      panel.querySelectorAll("label, .field, .form-row, .setting-row").forEach(el=>{
-        if((el.textContent||"").toLowerCase().includes("profilname")){
-          const row=el.closest(".field, .form-row, .setting-row") || el;
-          row.style.display="none";
-        }
-      });
-      panel.querySelectorAll('input[id*="profile" i], input[name*="profile" i]').forEach(inp=>{
-        const row=inp.closest(".field, .form-row, .setting-row") || inp;
-        row.style.display="none";
-      });
-    }
-  });
-}
-const _profileUiObserver=new MutationObserver(hideLegacyProfileNameInTrainingDays);
-_profileUiObserver.observe(document.documentElement,{childList:true,subtree:true});
-document.addEventListener("DOMContentLoaded",hideLegacyProfileNameInTrainingDays);

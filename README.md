@@ -53,3 +53,13 @@ Die neue `gym-reminders.yml` ist für einen variablen Haupttrainingstag ausgeleg
 - Trainingstags-Karten responsiv: bei 1–2 Tagen breiter, bei mehreren Tagen kompakter
 - „Trainingstage verwalten“ direkt unter den Trainingstagen platziert
 - moderneres Karten- und Oberflächendesign
+
+
+## Version 3.4 – Visual Upgrade + Profil-Fix (10.12.2026 08:18)
+- Profil-Zahnrad technisch repariert und direkt in die App-Logik integriert
+- Profilname wird ausschließlich im Profil-Dialog geändert
+- Hero-Bereich mit App-Icon und stärkerem NO-PAIN-NO-GAIN-Branding
+- rote Akzentfarbe bei Tabs und Hauptaktionen
+- dunkle Premium-Streak-Karte mit rotem Fortschrittsbalken
+- kompakterer mobiler Header
+- Trainingsdaten, Verlauf, Progression und Push-Logik bleiben unverändert
