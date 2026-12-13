@@ -1,4 +1,4 @@
-const CACHE_NAME="no-pain-no-gain-v310-schema";
+const CACHE_NAME="no-pain-no-gain-v363-fullscreen-splash";
 const APP_SHELL=["./","./index.html","./styles.css","./app.js","./manifest.webmanifest","./icons/npng-icon-180-v2131.png","./icons/npng-icon-192-v2131.png","./icons/npng-icon-512-v2131.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(APP_SHELL)));self.skipWaiting()});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE_NAME).map(k=>caches.delete(k)))));self.clients.claim()});

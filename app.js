@@ -2,7 +2,7 @@
 "use strict";
 const STORE="friday_gym_app_v4";
 const LEGACY_STORES=["friday_gym_app_v3","friday_gym_app_v2"];
-const APP_VERSION=362;
+const APP_VERSION=363;
 const CATEGORIES=["Beine","Brust","Rücken","Schulter","Bizeps","Trizeps","Core"];
 const WEEKDAYS=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const WEEKDAY_PLURALS=["Sonntage","Montage","Dienstage","Mittwoche","Donnerstage","Freitage","Samstage"];

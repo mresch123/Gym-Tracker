@@ -3,19 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f7f7f5">
-<link rel="manifest" href="manifest.webmanifest?v=362">
+<meta name="theme-color" content="#090b0f">
+<link rel="manifest" href="manifest.webmanifest?v=363">
 <link rel="apple-touch-icon" href="icons/npng-icon-180-v2131.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="NO PAIN NO GAIN">
 <script>window.OneSignalDeferred = window.OneSignalDeferred || [];</script>
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
-<link rel="stylesheet" href="styles.css?v=362">
+<link rel="stylesheet" href="styles.css?v=363">
 <title>NO PAIN NO GAIN</title>
-<meta name="app-build" content="NO-PAIN-v3.6.2-REORDER-ITEM-GUARD · 13.12.2026 15:11">
+<meta name="app-build" content="NO-PAIN-v3.6.3-FULLSCREEN-SPLASH · 13.12.2026 16:01">
 </head>
 <body>
+
+<div id="launchSplash" class="launch-splash" aria-hidden="true">
+  <div class="launch-splash-glow launch-splash-glow-one"></div>
+  <div class="launch-splash-glow launch-splash-glow-two"></div>
+  <div class="launch-splash-content">
+    <div class="launch-logo-wrap">
+      <img class="launch-logo" src="icons/npng-icon-512-v2131.png" alt="">
+    </div>
+    <div class="launch-brand">
+      <span>NO PAIN</span>
+      <strong>NO GAIN</strong>
+    </div>
+  </div>
+</div>
+
 <div class="app">
   <header class="top">
     <div class="hero-brand">
@@ -183,7 +198,7 @@
 </div>
 
 <div class="toast" id="toast" aria-live="polite"></div>
-<script src="app.js?v=310" defer></script>
+<script src="app.js?v=363" defer></script>
 
 <div class="dialog hidden" id="profileDialog" role="dialog" aria-modal="true">
   <div class="sheet profile-sheet">
@@ -203,6 +218,25 @@
     </div>
   </div>
 </div>
+
+
+<script>
+(() => {
+  const started = performance.now();
+  const hideSplash = () => {
+    const splash = document.getElementById("launchSplash");
+    if (!splash) return;
+    const minVisible = 800;
+    const wait = Math.max(0, minVisible - (performance.now() - started));
+    window.setTimeout(() => {
+      splash.classList.add("launch-splash-hide");
+      window.setTimeout(() => splash.remove(), 280);
+    }, wait);
+  };
+  if (document.readyState === "complete") hideSplash();
+  else window.addEventListener("load", hideSplash, {once:true});
+})();
+</script>
 
 </body>
 </html>
