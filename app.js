@@ -2,7 +2,7 @@
 "use strict";
 const STORE="friday_gym_app_v4";
 const LEGACY_STORES=["friday_gym_app_v3","friday_gym_app_v2"];
-const APP_VERSION=340;
+const APP_VERSION=362;
 const CATEGORIES=["Beine","Brust","Rücken","Schulter","Bizeps","Trizeps","Core"];
 const WEEKDAYS=["Sonntag","Montag","Dienstag","Mittwoch","Donnerstag","Freitag","Samstag"];
 const WEEKDAY_PLURALS=["Sonntage","Montage","Dienstage","Mittwoche","Donnerstage","Freitage","Samstage"];
@@ -138,7 +138,7 @@ function renderDaySelector(){
     const b=document.createElement("button");
     b.className="day-chip"+(day.id===state.selectedDayId?" active":"")+(day.isMain?" main-day":"");
     b.innerHTML=`<span class="day-chip-top">${day.isMain?"Haupttraining":"Zusatztraining"}</span><span class="day-chip-name">${day.name}</span><small>${WEEKDAYS[day.weekday]}</small>`;
-    b.onclick=()=>{state.selectedDayId=day.id;saveState();renderTraining()};
+    b.onclick=()=>{reorderCtx=null;state.selectedDayId=day.id;saveState();renderTraining()};
     box.appendChild(b);
   });
 }
@@ -156,16 +156,205 @@ function renderExerciseCard(day,exId,index){const def=EXERCISES[exId],sets=sessi
   setButtons.append(addWarm,addWork);card.appendChild(setButtons);const sug=document.createElement("div");sug.className="suggestion";sug.dataset.suggestion=exId;card.appendChild(sug);renderSuggestion(card,exId,sets,mode);const trend=exerciseTrend(exId);if(trend){const tr=document.createElement("div");tr.className="trend-hint";tr.innerHTML=`<strong>${trend.title}</strong>${trend.text}`;card.appendChild(tr)}
   card.querySelector('[data-act="swap"]').onclick=()=>openSwap(day,index,exId);card.querySelector('[data-act="up"]').onclick=()=>moveExercise(day,index,-1);card.querySelector('[data-act="down"]').onclick=()=>moveExercise(day,index,1);card.querySelector('[data-act="remove"]').onclick=()=>removeExercise(day,index);return card}
 function renderSuggestion(card,exId,sets,mode){const e=card.querySelector(`[data-suggestion="${exId}"]`);if(!e)return;const p=progressionFor(exId,sets,mode);e.className="suggestion"+(p.mode==="up"?" up":p.mode==="hold"?" hold":"");e.textContent=p.text}
-function renderTraining(){renderHeader();renderDaySelector();renderReward();const day=selectedDay(),box=el("trainingCards");box.innerHTML="";const ids=exerciseIdsForDay(day);if(!ids.length)box.innerHTML='<div class="card compact muted">Dieser Trainingstag ist noch leer. Füge Übungen aus dem Übungspool hinzu.</div>';ids.forEach((id,i)=>box.appendChild(renderExerciseCard(day,id,i)));footerbar.classList.remove("hidden")}
+function renderTraining(){renderHeader();renderDaySelector();renderReward();renderReorderBar();const day=selectedDay(),box=el("trainingCards");box.innerHTML="";const ids=exerciseIdsForDay(day);if(!ids.length)box.innerHTML='<div class="card compact muted">Dieser Trainingstag ist noch leer. Füge Übungen aus dem Übungspool hinzu.</div>';ids.forEach((id,i)=>box.appendChild(renderExerciseCard(day,id,i)));footerbar.classList.remove("hidden")}
 
 function currentSessionPlan(day){return exerciseIdsForDay(day)}
 function openSwap(day,index,exId){swapCtx={dayId:day.id,index,oldId:exId};el("swapInfo").textContent=`${EXERCISES[exId].name} ersetzen durch:`;const select=el("swapSelect");select.innerHTML="";const used=currentSessionPlan(day);Object.values(EXERCISES).filter(x=>!used.includes(x.id)||x.id===exId).sort((a,b)=>a.category.localeCompare(b.category)||a.name.localeCompare(b.name)).forEach(x=>{if(x.id===exId)return;const o=document.createElement("option");o.value=x.id;o.textContent=`${x.category} · ${x.name}`;select.appendChild(o)});showDialog("swapDialog")}
 function applySwap(permanent){if(!swapCtx)return;const day=state.days.find(d=>d.id===swapCtx.dayId),newId=el("swapSelect").value;if(!day||!newId)return;const s=sessionFor(day);if(permanent){day.exerciseIds[swapCtx.index]=newId;if(!s.temporary)s.exerciseIds=clone(day.exerciseIds)}else{s.exerciseIds=clone(s.exerciseIds||day.exerciseIds);s.exerciseIds[swapCtx.index]=newId;s.temporary=true}saveState();hideDialog("swapDialog");renderTraining();toast(permanent?"Übung dauerhaft getauscht":"Übung nur für dieses Training getauscht")}
-function moveExercise(day,index,delta){const ni=index+delta;if(ni<0||ni>=day.exerciseIds.length)return;[day.exerciseIds[index],day.exerciseIds[ni]]=[day.exerciseIds[ni],day.exerciseIds[index]];const s=sessionFor(day);if(!s.temporary)s.exerciseIds=clone(day.exerciseIds);saveState();renderTraining()}
-function removeExercise(day,index){const id=day.exerciseIds[index];if(!confirm(`${EXERCISES[id].name} dauerhaft aus ${day.name} entfernen?`))return;day.exerciseIds.splice(index,1);const s=sessionFor(day);if(!s.temporary)s.exerciseIds=clone(day.exerciseIds);saveState();renderTraining()}
-function openAddExercise(){const cat=el("addCategory");cat.innerHTML='<option value="Alle">Alle Kategorien</option>';CATEGORIES.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;cat.appendChild(o)});cat.value="Alle";updateAddExerciseSelect();showDialog("addExerciseDialog")}
-function updateAddExerciseSelect(){const day=selectedDay(),cat=el("addCategory").value,sel=el("addExerciseSelect");sel.innerHTML="";Object.values(EXERCISES).filter(x=>(cat==="Alle"||x.category===cat)&&!day.exerciseIds.includes(x.id)).sort((a,b)=>a.name.localeCompare(b.name)).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=`${x.category} · ${x.name}`;sel.appendChild(o)})}
-function confirmAddExercise(){const id=el("addExerciseSelect").value;if(!id)return toast("Keine weitere Übung in dieser Auswahl verfügbar");const day=selectedDay();day.exerciseIds.push(id);const s=sessionFor(day);if(!s.temporary)s.exerciseIds=clone(day.exerciseIds);saveState();hideDialog("addExerciseDialog");renderTraining()}
+
+let reorderCtx=null;
+
+function startOrUpdateReorder(day,index,delta){
+  const current=clone(exerciseIdsForDay(day));
+  if(!reorderCtx || reorderCtx.dayId!==day.id){
+    reorderCtx={
+      dayId:day.id,
+      originalPlan:clone(day.exerciseIds),
+      originalSession:clone(current),
+      working:clone(current),
+      wasTemporary:!!sessionFor(day).temporary,
+      activeExerciseId:null
+    };
+  }
+
+  const id=reorderCtx.working[index];
+  if(!id)return;
+
+  reorderCtx.activeExerciseId=id;
+
+  const curIndex=reorderCtx.working.indexOf(id);
+  const nextIndex=curIndex+delta;
+  if(nextIndex<0||nextIndex>=reorderCtx.working.length)return;
+
+  [reorderCtx.working[curIndex],reorderCtx.working[nextIndex]]=
+    [reorderCtx.working[nextIndex],reorderCtx.working[curIndex]];
+
+  const s=sessionFor(day);
+  s.exerciseIds=clone(reorderCtx.working);
+  s.temporary=true;
+  renderTraining();
+}
+
+function renderReorderBar(){
+  const bar=el("reorderBar");
+  if(!bar)return;
+  const active=reorderCtx && reorderCtx.dayId===selectedDay().id;
+  bar.classList.toggle("hidden",!active);
+  if(!active)return;
+
+  const day=selectedDay();
+  const permanentBtn=el("reorderPermanent");
+  const hint=bar.querySelector(".reorder-copy span");
+  const planSet=new Set(day.exerciseIds);
+
+  const activeId=reorderCtx.activeExerciseId;
+  const activeIsTemporaryOnly=activeId && !planSet.has(activeId);
+
+  permanentBtn.disabled=!!activeIsTemporaryOnly;
+  permanentBtn.classList.toggle("disabled-choice",!!activeIsTemporaryOnly);
+
+  if(activeIsTemporaryOnly){
+    permanentBtn.title="Diese Übung wurde nur für heute hinzugefügt und kann daher nicht dauerhaft einsortiert werden.";
+    if(hint) hint.textContent="Diese Übung ist nur heute im Training – ihre Position kann nur für heute gespeichert werden.";
+  }else{
+    permanentBtn.title="";
+    if(hint) hint.textContent="Mit ↑ / ↓ verschieben, danach einmal bestätigen.";
+  }
+}
+
+function finishReorder(permanent){
+  if(!reorderCtx)return;
+  const day=state.days.find(d=>d.id===reorderCtx.dayId);
+  if(!day)return;
+
+  const s=sessionFor(day);
+  const planSet=new Set(day.exerciseIds);
+  const activeId=reorderCtx.activeExerciseId;
+  const activeIsTemporaryOnly=activeId && !planSet.has(activeId);
+
+  if(permanent && activeIsTemporaryOnly){
+    toast("Diese Nur-heute-Übung kann nicht dauerhaft einsortiert werden.");
+    return;
+  }
+
+  if(permanent){
+    // Nur die Reihenfolge der dauerhaft im Plan enthaltenen Übungen speichern.
+    // Temporäre Nur-heute-Übungen bleiben ausschließlich in der aktuellen Session.
+    const reorderedPlan=reorderCtx.working.filter(id=>planSet.has(id));
+    day.exerciseIds=clone(reorderedPlan);
+
+    const hasTemporaryOnly=reorderCtx.working.some(id=>!planSet.has(id));
+    if(hasTemporaryOnly || reorderCtx.wasTemporary){
+      s.exerciseIds=clone(reorderCtx.working);
+      s.temporary=true;
+    }else{
+      s.exerciseIds=clone(day.exerciseIds);
+      s.temporary=false;
+    }
+  }else{
+    s.exerciseIds=clone(reorderCtx.working);
+    s.temporary=true;
+  }
+
+  reorderCtx=null;
+  saveState();
+  renderTraining();
+  toast(permanent?"Reihenfolge dauerhaft gespeichert":"Reihenfolge nur für dieses Training gespeichert");
+}
+
+function cancelReorder(){
+  if(!reorderCtx)return;
+  const day=state.days.find(d=>d.id===reorderCtx.dayId);
+  if(day){
+    const s=sessionFor(day);
+    s.exerciseIds=clone(reorderCtx.originalSession);
+    s.temporary=reorderCtx.wasTemporary;
+  }
+  reorderCtx=null;
+  renderTraining();
+}
+
+function moveExercise(day,index,delta){
+  startOrUpdateReorder(day,index,delta);
+}
+
+let removeCtx=null;
+function removeExercise(day,index){
+  const current=exerciseIdsForDay(day);
+  const id=current[index];
+  if(!id)return;
+  removeCtx={dayId:day.id,index,exId:id};
+  el("removeExerciseInfo").textContent=`${EXERCISES[id].name} aus ${day.name} entfernen`;
+  showDialog("removeExerciseDialog");
+}
+function applyRemove(permanent){
+  if(!removeCtx)return;
+  const day=state.days.find(d=>d.id===removeCtx.dayId);
+  if(!day)return;
+  const s=sessionFor(day);
+  const current=clone(exerciseIdsForDay(day));
+  const idx=current.indexOf(removeCtx.exId);
+  if(idx>=0)current.splice(idx,1);
+
+  if(permanent){
+    day.exerciseIds=day.exerciseIds.filter(id=>id!==removeCtx.exId);
+    if(s.temporary){
+      s.exerciseIds=current;
+    }else{
+      s.exerciseIds=clone(day.exerciseIds);
+    }
+  }else{
+    s.exerciseIds=current;
+    s.temporary=true;
+  }
+  saveState();
+  hideDialog("removeExerciseDialog");
+  renderTraining();
+  toast(permanent?"Übung dauerhaft entfernt":"Übung nur für dieses Training entfernt");
+  removeCtx=null;
+}
+
+function openAddExercise(){
+  const cat=el("addCategory");
+  cat.innerHTML='<option value="Alle">Alle Kategorien</option>';
+  CATEGORIES.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;cat.appendChild(o)});
+  cat.value="Alle";
+  updateAddExerciseSelect();
+  showDialog("addExerciseDialog");
+}
+function updateAddExerciseSelect(){
+  const day=selectedDay(),cat=el("addCategory").value,sel=el("addExerciseSelect");
+  const used=currentSessionPlan(day);
+  sel.innerHTML="";
+  Object.values(EXERCISES)
+    .filter(x=>(cat==="Alle"||x.category===cat)&&!used.includes(x.id))
+    .sort((a,b)=>a.name.localeCompare(b.name))
+    .forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=`${x.category} · ${x.name}`;sel.appendChild(o)});
+}
+function applyAddExercise(permanent){
+  const id=el("addExerciseSelect").value;
+  if(!id)return toast("Keine weitere Übung in dieser Auswahl verfügbar");
+  const day=selectedDay();
+  const s=sessionFor(day);
+  const current=clone(exerciseIdsForDay(day));
+  if(!current.includes(id))current.push(id);
+
+  if(permanent){
+    if(!day.exerciseIds.includes(id))day.exerciseIds.push(id);
+    if(s.temporary){
+      s.exerciseIds=current;
+    }else{
+      s.exerciseIds=clone(day.exerciseIds);
+    }
+  }else{
+    s.exerciseIds=current;
+    s.temporary=true;
+  }
+  saveState();
+  hideDialog("addExerciseDialog");
+  renderTraining();
+  toast(permanent?"Übung dauerhaft hinzugefügt":"Übung nur für dieses Training hinzugefügt");
+}
 
 function openSettings(){settingsDraft=clone({days:state.days});populateWeekdaySelect(el("mainWeekdaySelect"),(settingsDraft.days.find(d=>d.isMain)||settingsDraft.days[0]).weekday);renderExtraEditor();showDialog("settingsDialog")}
 function renderExtraEditor(){const box=el("extraDaysEditor");box.innerHTML="";settingsDraft.days.filter(d=>!d.isMain).forEach(day=>{const row=document.createElement("div");row.className="extra-day-row";row.innerHTML=`<div class="extra-day-grid"><input class="text-input day-name" value="${day.name}"><select class="text-input day-week"></select></div><label class="check-row"><input type="checkbox" class="day-reminder" ${day.reminderEnabled?"checked":""}> Push-Erinnerung für diesen Zusatztag</label><button class="action-btn danger day-delete" type="button">Tag löschen</button>`;populateWeekdaySelect(row.querySelector(".day-week"),day.weekday);row.querySelector(".day-name").oninput=e=>day.name=e.target.value;row.querySelector(".day-week").onchange=e=>day.weekday=Number(e.target.value);row.querySelector(".day-reminder").onchange=e=>day.reminderEnabled=e.target.checked;row.querySelector(".day-delete").onclick=()=>{settingsDraft.days=settingsDraft.days.filter(d=>d.id!==day.id);renderExtraEditor()};box.appendChild(row)})}
@@ -262,7 +451,7 @@ function saveProfileSettings(){
   toast("Profil gespeichert");
 }
 
-el("profileSettingsBtn").onclick=openProfileSettings;el("profileClose").onclick=()=>hideDialog("profileDialog");el("profileCancel").onclick=()=>hideDialog("profileDialog");el("profileSave").onclick=saveProfileSettings;el("tabTraining").onclick=()=>switchTab("training");el("tabHistory").onclick=()=>switchTab("history");el("tabExercises").onclick=()=>switchTab("exercises");el("trainingSettingsBtn").onclick=openSettings;el("addExerciseBtn").onclick=openAddExercise;el("addCategory").onchange=updateAddExerciseSelect;el("addExerciseCancel").onclick=()=>hideDialog("addExerciseDialog");el("addExerciseConfirm").onclick=confirmAddExercise;el("swapCancel").onclick=()=>hideDialog("swapDialog");el("swapToday").onclick=()=>applySwap(false);el("swapPermanent").onclick=()=>applySwap(true);el("settingsCancel").onclick=()=>hideDialog("settingsDialog");el("settingsSave").onclick=saveSettings;el("addExtraDayBtn").onclick=addExtraDayDraft;el("progressCancel").onclick=()=>hideDialog("progressDialog");el("progressSave").onclick=saveProgress;el("finishBtn").onclick=finishOpen;el("finishCancel").onclick=()=>hideDialog("finishDialog");el("finishConfirm").onclick=finishWorkout;el("chatExportBtn").onclick=()=>{el("exportText").value=buildChatExport();showDialog("exportDialog")};el("exportClose").onclick=()=>hideDialog("exportDialog");el("exportCopy").onclick=async()=>{try{await navigator.clipboard.writeText(el("exportText").value);toast("In Zwischenablage kopiert")}catch(e){el("exportText").select();document.execCommand("copy")}};el("backupExportBtn").onclick=exportBackup;el("backupImportBtn").onclick=()=>el("backupFile").click();el("backupFile").onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0]);e.target.value=""};el("pushBtn").onclick=requestPush;el("exerciseSearch").oninput=renderExercises;
+el("reorderCancel").onclick=cancelReorder;el("reorderToday").onclick=()=>finishReorder(false);el("reorderPermanent").onclick=()=>finishReorder(true);el("profileSettingsBtn").onclick=openProfileSettings;el("profileClose").onclick=()=>hideDialog("profileDialog");el("profileCancel").onclick=()=>hideDialog("profileDialog");el("profileSave").onclick=saveProfileSettings;el("tabTraining").onclick=()=>switchTab("training");el("tabHistory").onclick=()=>switchTab("history");el("tabExercises").onclick=()=>switchTab("exercises");el("trainingSettingsBtn").onclick=openSettings;el("addExerciseBtn").onclick=openAddExercise;el("addCategory").onchange=updateAddExerciseSelect;el("addExerciseCancel").onclick=()=>hideDialog("addExerciseDialog");el("addExerciseToday").onclick=()=>applyAddExercise(false);el("addExercisePermanent").onclick=()=>applyAddExercise(true);el("swapCancel").onclick=()=>hideDialog("swapDialog");el("swapToday").onclick=()=>applySwap(false);el("swapPermanent").onclick=()=>applySwap(true);el("removeExerciseCancel").onclick=()=>{hideDialog("removeExerciseDialog");removeCtx=null;};el("removeExerciseToday").onclick=()=>applyRemove(false);el("removeExercisePermanent").onclick=()=>applyRemove(true);el("settingsCancel").onclick=()=>hideDialog("settingsDialog");el("settingsSave").onclick=saveSettings;el("addExtraDayBtn").onclick=addExtraDayDraft;el("progressCancel").onclick=()=>hideDialog("progressDialog");el("progressSave").onclick=saveProgress;el("finishBtn").onclick=finishOpen;el("finishCancel").onclick=()=>hideDialog("finishDialog");el("finishConfirm").onclick=finishWorkout;el("chatExportBtn").onclick=()=>{el("exportText").value=buildChatExport();showDialog("exportDialog")};el("exportClose").onclick=()=>hideDialog("exportDialog");el("exportCopy").onclick=async()=>{try{await navigator.clipboard.writeText(el("exportText").value);toast("In Zwischenablage kopiert")}catch(e){el("exportText").select();document.execCommand("copy")}};el("backupExportBtn").onclick=exportBackup;el("backupImportBtn").onclick=()=>el("backupFile").click();el("backupFile").onchange=e=>{if(e.target.files[0])importBackup(e.target.files[0]);e.target.value=""};el("pushBtn").onclick=requestPush;el("exerciseSearch").oninput=renderExercises;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;el("installBtn").classList.add("show")});el("installBtn").onclick=async()=>{if(!deferredInstallPrompt)return;deferredInstallPrompt.prompt();await deferredInstallPrompt.userChoice;deferredInstallPrompt=null;el("installBtn").classList.remove("show")};
 if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(console.error);
 renderAll();

@@ -627,3 +627,74 @@ body{
     font-size:27px;
   }
 }
+
+
+/* ===== v3.5 plan change choices ===== */
+.choice-hint{
+  margin:12px 0 4px;
+  line-height:1.45;
+}
+.danger-choice{
+  background:#8b2d2d !important;
+  color:#fff !important;
+}
+@media (max-width:560px){
+  .vertical-mobile{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:9px;
+  }
+  .vertical-mobile .btn{
+    width:100%;
+  }
+}
+
+
+/* ===== v3.6 reorder mode ===== */
+.reorder-bar{
+  margin:0 0 14px;
+  padding:13px;
+  border-radius:18px;
+  background:linear-gradient(135deg,#fff7f7 0%,#fff 100%);
+  border:1px solid rgba(227,27,35,.18);
+  box-shadow:0 8px 22px rgba(16,18,22,.05);
+}
+.reorder-copy{
+  display:flex;
+  flex-direction:column;
+  gap:3px;
+  margin-bottom:10px;
+}
+.reorder-copy strong{
+  color:#b70c13;
+  font-size:14px;
+}
+.reorder-copy span{
+  color:#6b7079;
+  font-size:12px;
+}
+.reorder-actions{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:8px;
+}
+.reorder-actions .btn{
+  min-height:42px;
+  padding:8px 10px;
+  border-radius:12px;
+}
+@media (max-width:520px){
+  .reorder-actions{
+    grid-template-columns:1fr;
+  }
+}
+
+
+/* ===== v3.6.1 reorder permanent guard ===== */
+.reorder-actions .btn:disabled,
+.reorder-actions .disabled-choice{
+  opacity:.42;
+  cursor:not-allowed;
+  filter:grayscale(.25);
+  box-shadow:none;
+}
