@@ -238,10 +238,12 @@ function finishReorder(permanent){
   }
 
   if(permanent){
-    // Nur die Reihenfolge der dauerhaft im Plan enthaltenen Übungen speichern.
-    // Temporäre Nur-heute-Übungen bleiben ausschließlich in der aktuellen Session.
+    // Nur sichtbare Planübungen neu anordnen. Heute fehlende Planübungen
+    // bleiben an ihrer Position; Nur-heute-Übungen bleiben in der Einheit.
     const reorderedPlan=reorderCtx.working.filter(id=>planSet.has(id));
-    day.exerciseIds=clone(reorderedPlan);
+    const visiblePlanIds=new Set(reorderedPlan);
+    let nextVisibleIndex=0;
+    day.exerciseIds=day.exerciseIds.map(id=>visiblePlanIds.has(id)?reorderedPlan[nextVisibleIndex++]:id);
 
     const hasTemporaryOnly=reorderCtx.working.some(id=>!planSet.has(id));
     if(hasTemporaryOnly || reorderCtx.wasTemporary){
